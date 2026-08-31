@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Results Analyzer - St. George's School</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --school-blue: #1E3A8A;
+            --school-blue-light: #2563EB;
+            --school-brown: #8B7355;
+            --school-gold: #D4A574;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+            min-height: 100vh;
+        }
+
+        .display { font-family: 'Playfair Display', serif; }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.97);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        .drop-zone {
+            border: 3px dashed var(--school-blue);
+            border-radius: 20px;
+            background: linear-gradient(135deg, rgba(30, 58, 138, 0.05), rgba(37, 99, 235, 0.05));
+            transition: all 0.3s ease;
+        }
+
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: var(--school-gold);
+            background: linear-gradient(135deg, rgba(212, 165, 116, 0.1), rgba(139, 115, 85, 0.1));
+            transform: scale(1.01);
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .task-type-bar {
+            height: 12px;
+            border-radius: 6px;
+            background: #e2e8f0;
+            overflow: hidden;
+        }
+
+        .task-type-bar-fill {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 0.5s ease;
+        }
+
+        .student-row {
+            transition: background 0.2s;
+        }
+
+        .student-row:hover {
+            background: rgba(30, 58, 138, 0.05);
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .tab-btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 12px;
+            font-weight: 600;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, var(--school-blue), var(--school-blue-light));
+            color: white;
+        }
+
+        .tab-btn:not(.active) {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+
+        .tab-btn:not(.active):hover {
+            background: #e2e8f0;
+        }
+
+        .progress-dot {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: 700;
+            transition: transform 0.2s;
+        }
+
+        .progress-dot:hover {
+            transform: scale(1.15);
+        }
+
+        .progress-dot.correct { background: rgba(16, 185, 129, 0.2); color: #059669; }
+        .progress-dot.incorrect { background: rgba(239, 68, 68, 0.2); color: #dc2626; }
+
+        .export-btn {
+            background: linear-gradient(135deg, var(--school-brown), var(--school-gold));
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 12px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .export-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(139, 115, 85, 0.3);
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-in {
+            animation: slideIn 0.4s ease forwards;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-10">
+            <div class="inline-flex items-center justify-center w-24 h-24 rounded-2xl bg-gradient-to-br from-[#1E3A8A] to-[#172554] p-2 mb-4 shadow-xl shadow-blue-900/30">
+                <span class="text-5xl">📖</span>
+            </div>
+            <h1 class="display text-4xl md:text-5xl font-bold text-white mb-2">
+                Results Analyzer
+            </h1>
+            <p class="text-slate-400 text-lg">
+                Upload and analyze Language Challenge result files
+            </p>
+        </header>
+
+        <!-- Upload Zone -->
+        <div id="drop-zone" class="drop-zone p-10 mb-8 text-center cursor-pointer">
+            <input type="file" id="file-input" multiple accept=".json" class="hidden">
+            <div class="flex flex-col items-center gap-4">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] flex items-center justify-center">
+                    <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                    </svg>
+                </div>
+                <div>
+                    <p class="text-slate-700 font-semibold text-xl mb-1">Drop JSON result files here</p>
+                    <p class="text-slate-500">or click to browse • Supports multiple files</p>
+                </div>
+                <button class="mt-2 px-6 py-3 bg-slate-100 hover:bg-slate-200 rounded-xl font-semibold text-slate-700 transition">
+                    Select Files
+                </button>
+            </div>
+        </div>
+
+        <!-- Results Container (hidden until files uploaded) -->
+        <div id="results-container" class="hidden">
+            <!-- Controls Bar -->
+            <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+                <div class="flex items-center gap-3">
+                    <span id="student-count" class="badge bg-blue-100 text-blue-800 text-sm px-4 py-1.5">0 students</span>
+                    <span id="task-count" class="badge bg-slate-100 text-slate-700 text-sm px-4 py-1.5">0 tasks total</span>
+                </div>
+                <div class="flex gap-3">
+                    <button id="export-btn" class="export-btn flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        Export Summary
+                    </button>
+                    <button id="clear-btn" class="px-4 py-2 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-xl font-semibold transition">
+                        Clear All
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tab Navigation -->
+            <div class="flex flex-wrap gap-2 mb-6">
+                <button class="tab-btn active" data-tab="overview">Overview</button>
+                <button class="tab-btn" data-tab="comparison">Comparison</button>
+                <button class="tab-btn" data-tab="details">Details</button>
+                <button class="tab-btn" data-tab="tasks">Task Analysis</button>
+            </div>
+
+            <!-- Overview Tab -->
+            <div id="tab-overview" class="tab-content">
+                <!-- Aggregate Stats -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                    <div class="stat-card">
+                        <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Average Score</div>
+                        <div id="avg-score" class="text-4xl font-bold text-[#1E3A8A]">0</div>
+                        <div class="text-xs text-slate-400">points</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Average Time</div>
+                        <div id="avg-time" class="text-4xl font-bold text-[#8B7355]">00:00</div>
+                        <div class="text-xs text-slate-400">minutes</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Average Accuracy</div>
+                        <div id="avg-accuracy" class="text-4xl font-bold text-emerald-600">0%</div>
+                        <div class="text-xs text-slate-400">correct</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Flawless Rate</div>
+                        <div id="avg-flawless" class="text-4xl font-bold text-purple-600">0%</div>
+                        <div class="text-xs text-slate-400">first try</div>
+                    </div>
+                </div>
+
+                <!-- Task Type Performance -->
+                <div class="glass-card p-6 mb-6">
+                    <h3 class="display text-xl font-bold text-slate-800 mb-4">Task Type Performance</h3>
+                    <div id="task-type-bars" class="space-y-4">
+                        <!-- Injected by JS -->
+                    </div>
+                </div>
+
+                <!-- Score Distribution -->
+                <div class="glass-card p-6">
+                    <h3 class="display text-xl font-bold text-slate-800 mb-4">Score Distribution</h3>
+                    <div id="score-distribution" class="flex items-end gap-2 h-40">
+                        <!-- Injected by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Comparison Tab -->
+            <div id="tab-comparison" class="tab-content hidden">
+                <!-- Performance Index Weights Configuration -->
+                <div class="glass-card p-6 mb-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="display text-xl font-bold text-slate-800 flex items-center gap-2">
+                            ⚖️ Performance Index Weights
+                        </h3>
+                        <button id="reset-weights-btn" class="text-sm px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl font-semibold transition">
+                            Reset to Default
+                        </button>
+                    </div>
+                    <p class="text-slate-500 text-sm mb-4">Adjust the weights to customize how the Performance Index is calculated. Higher weights mean more importance.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <!-- Score Weight -->
+                        <div class="bg-slate-50 rounded-xl p-4">
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-2">Score</label>
+                            <div class="flex items-center gap-2">
+                                <input type="range" id="weight-score" min="0" max="3" step="0.1" value="1.0" class="flex-1 accent-[#1E3A8A]">
+                                <span id="weight-score-value" class="text-lg font-bold text-[#1E3A8A] w-12 text-right">1.0</span>
+                            </div>
+                        </div>
+                        <!-- Flawless Weight -->
+                        <div class="bg-purple-50 rounded-xl p-4">
+                            <label class="block text-xs font-semibold text-purple-500 uppercase mb-2">Flawless Bonus</label>
+                            <div class="flex items-center gap-2">
+                                <input type="range" id="weight-flawless" min="0" max="3" step="0.1" value="1.0" class="flex-1 accent-purple-600">
+                                <span id="weight-flawless-value" class="text-lg font-bold text-purple-600 w-12 text-right">1.0</span>
+                            </div>
+                        </div>
+                        <!-- Time Weight -->
+                        <div class="bg-amber-50 rounded-xl p-4">
+                            <label class="block text-xs font-semibold text-amber-500 uppercase mb-2">Speed Bonus</label>
+                            <div class="flex items-center gap-2">
+                                <input type="range" id="weight-time" min="0" max="2" step="0.1" value="1.0" class="flex-1 accent-amber-600">
+                                <span id="weight-time-value" class="text-lg font-bold text-amber-600 w-12 text-right">1.0</span>
+                            </div>
+                        </div>
+
+
+                    </div>
+
+                    <!-- Standard Time Reference -->
+                    <div class="mt-4 bg-amber-50 rounded-xl p-4 border border-amber-100">
+                        <label class="block text-xs font-semibold text-amber-600 uppercase mb-2">
+                            ⏱ Standard Time — Elvárható maximum idő
+                        </label>
+                        <div class="flex items-center gap-3">
+                            <input type="range" id="standard-time-slider" min="10" max="45" step="1" value="22"
+                                   class="flex-1 accent-amber-600">
+                            <input type="number" id="standard-time-input" min="10" max="45" step="1" value="22"
+                                   class="w-20 text-center text-lg font-bold text-amber-700 border-2 border-amber-200 rounded-xl px-2 py-1 bg-white focus:outline-none focus:border-amber-400">
+                            <span class="text-sm font-semibold text-amber-600">min</span>
+                        </div>
+                        <p class="text-xs text-amber-700 mt-2 font-medium">A standard jelentése: <em>"elvárható maximum"</em> — tehát egy lassabb csoportnál nagyobbra állítsd, egy gyorsabb csoportnál kisebbre.</p>
+                        <p class="text-xs text-amber-500 mt-1">Range: 10–45 minutes · Default: 22 min</p>
+                    </div>
+
+                    <details class="mt-4 rounded-xl overflow-hidden">
+                        <summary class="cursor-pointer select-none p-4 bg-gradient-to-r from-[#1E3A8A]/5 to-[#8B7355]/5 text-sm font-semibold text-slate-700 flex items-center justify-between list-none">
+                            <span>📋 Bonus Point Ranges <span class="text-slate-400 font-normal">(kattints a megjelenítéshez / elrejtéshez)</span></span>
+                            <span class="text-slate-400 text-xs">▼</span>
+                        </summary>
+                        <div class="p-4 bg-gradient-to-r from-[#1E3A8A]/5 to-[#8B7355]/5">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                            <div>
+                                <div class="font-bold text-slate-600 mb-1">📊 Score <span class="text-slate-400">(20 sáv, 5–50)</span></div>
+                                <div class="space-y-0.5 text-slate-500">
+                                    <div>90–100% → <b>50.0</b></div>
+                                    <div>80–89% → <b>47.5</b></div>
+                                    <div>70–79% → <b>45.0</b></div>
+                                    <div>60–69% → <b>42.5</b></div>
+                                    <div>50–59% → <b>40.0</b></div>
+                                    <div>40–49% → <b>37.5</b></div>
+                                    <div>30–39% → <b>35.0</b></div>
+                                    <div>20–29% → <b>32.5</b></div>
+                                    <div>10–19% → <b>30.0</b></div>
+                                    <div>0–9% → <b>27.5</b></div>
+                                    <div>−1 to −10% → <b>25.0</b></div>
+                                    <div>−11 to −20% → <b>22.5</b></div>
+                                    <div>−21 to −30% → <b>20.0</b></div>
+                                    <div>−31 to −40% → <b>17.5</b></div>
+                                    <div>−41 to −50% → <b>15.0</b></div>
+                                    <div>−51 to −60% → <b>12.5</b></div>
+                                    <div>−61 to −70% → <b>10.0</b></div>
+                                    <div>−71 to −80% → <b>7.5</b></div>
+                                    <div>below −80% → <b>5.0</b></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="font-bold text-slate-600 mb-1">⭐ Flawless <span class="text-slate-400">(1–20, % of tasks)</span></div>
+                                <div class="space-y-0.5 text-slate-500">
+                                    <div>93.4–100% → <b>20</b></div>
+                                    <div>86.7–93.3% → <b>19</b></div>
+                                    <div>80.0–86.6% → <b>17</b></div>
+                                    <div>73.4–79.9% → <b>16</b></div>
+                                    <div>66.7–73.3% → <b>15</b></div>
+                                    <div>60.0–66.6% → <b>13</b></div>
+                                    <div>53.4–59.9% → <b>12</b></div>
+                                    <div>46.7–53.3% → <b>11</b></div>
+                                    <div>40.0–46.6% → <b>9</b></div>
+                                    <div>33.4–39.9% → <b>8</b></div>
+                                    <div>26.7–33.3% → <b>7</b></div>
+                                    <div>20.0–26.6% → <b>5</b></div>
+                                    <div>13.4–19.9% → <b>4</b></div>
+                                    <div>6.7–13.3% → <b>3</b></div>
+                                    <div>0–6.6% → <b>1</b></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="font-bold text-slate-600 mb-1">⚡ Speed <span class="text-slate-400">(14 sáv, max 10)</span></div>
+                                <div class="space-y-0.5 text-slate-500">
+                                    <div>≤ 50% → <b>10.0</b></div>
+                                    <div>≤ 57% → <b>9.5</b></div>
+                                    <div>≤ 64% → <b>9.0</b></div>
+                                    <div>≤ 71% → <b>8.5</b></div>
+                                    <div>≤ 79% → <b>8.0</b></div>
+                                    <div>≤ 86% → <b>7.5</b></div>
+                                    <div>≤ 93% → <b>7.0</b></div>
+                                    <div>≤ 100% → <b>6.5</b></div>
+                                    <div>≤ 107% → <b>6.0</b></div>
+                                    <div>≤ 115% → <b>5.5</b></div>
+                                    <div>≤ 125% → <b>5.0</b></div>
+                                    <div>≤ 138% → <b>4.0</b></div>
+                                    <div>≤ 155% → <b>2.5</b></div>
+                                    <div>&gt; 155% → <b>1.0</b></div>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-3">
+                            <strong>Formula:</strong> PI = (ScoreBonus × W<sub>s</sub>) + (FlawlessBonus × W<sub>f</sub>) + (SpeedBonus × W<sub>t</sub>) &nbsp;·&nbsp; All sliders: 1 = neutral, 0 = treated as 1. &nbsp;·&nbsp; Speed bonus is absolute (ratio to standard time — not relative to class). &nbsp;·&nbsp; Equal PI → higher raw score wins. &nbsp;·&nbsp; Hints reflected in raw score only.
+                        </p>
+                        </div>
+                    </details>
+                </div>
+
+                <div class="glass-card overflow-hidden">
+                    <table class="w-full">
+                        <thead class="bg-slate-50">
+                            <tr class="text-left text-sm font-semibold text-slate-500">
+                                <th class="py-4 px-6">Rank</th>
+                                <th class="py-4 px-6">Student</th>
+                                <th class="py-4 px-6 text-center bg-gradient-to-r from-[#1E3A8A]/10 to-[#8B7355]/10">
+                                    <span class="text-[#1E3A8A]">Performance Index</span>
+                                </th>
+                                <th class="py-4 px-6 text-center">Score</th>
+                                <th class="py-4 px-6 text-center text-xs text-slate-400">Score Bonus</th>
+                                <th class="py-4 px-6 text-center">Time</th>
+                                <th class="py-4 px-6 text-center text-xs text-slate-400">Speed Bonus</th>
+                                <th class="py-4 px-6 text-center">Flawless</th>
+                                <th class="py-4 px-6 text-center text-xs text-slate-400">Flawless Bonus</th>
+                                <th class="py-4 px-6 text-center">Hints</th>
+                                <th class="py-4 px-6 text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="comparison-table">
+                            <!-- Injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Details Tab -->
+            <div id="tab-details" class="tab-content hidden">
+                <div id="details-container" class="space-y-4">
+                    <!-- Injected by JS -->
+                </div>
+            </div>
+
+            <!-- Task Analysis Tab -->
+            <div id="tab-tasks" class="tab-content hidden">
+                <div class="glass-card p-6">
+                    <h3 class="display text-xl font-bold text-slate-800 mb-4">Hardest Tasks</h3>
+                    <p class="text-slate-500 mb-4">Tasks with lowest success rate across all students</p>
+                    <div id="hardest-tasks" class="space-y-3">
+                        <!-- Injected by JS -->
+                    </div>
+                </div>
+                
+                <div class="glass-card p-6 mt-6">
+                    <h3 class="display text-xl font-bold text-slate-800 mb-4">Easiest Tasks</h3>
+                    <p class="text-slate-500 mb-4">Tasks with highest success rate across all students</p>
+                    <div id="easiest-tasks" class="space-y-3">
+                        <!-- Injected by JS -->
+                    </div>
+                </div>
+
+                <div class="glass-card p-6 mt-6">
+                    <h3 class="display text-xl font-bold text-slate-800 mb-4">Time Analysis</h3>
+                    <p class="text-slate-500 mb-4">Average time spent per task type</p>
+                    <div id="time-analysis" class="space-y-3">
+                        <!-- Injected by JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="glass-card text-center py-16">
+            <div class="w-24 h-24 mx-auto mb-6 rounded-full bg-slate-100 flex items-center justify-center">
+                <svg class="w-12 h-12 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+            </div>
+            <h3 class="text-2xl font-bold text-slate-700 mb-2">No Results Yet</h3>
+            <p class="text-slate-500 max-w-md mx-auto">
+                Upload JSON result files from the Language Challenge app to analyze student performance across your class.
+            </p>
+        </div>
+
+        <!-- Footer -->
+        <footer class="mt-12 text-center text-slate-500 text-sm">
+            <p>Language Challenge Results Analyzer • Soproni Széchenyi István Gimnázium</p>
+        </footer>
+    </div>
+
+    <script>
+    // State
+    let results = [];
+    
+    // Performance Index Weights — multipliers on each category's bonus points (0 = treated as 1)
+    let weights = {
+        score: 1.0,
+        flawless: 1.0,
+        time: 1.0
+    };
+
+    // Default weights for reset
+    const defaultWeights = { score: 1.0, flawless: 1.0, time: 1.0 };
+
+    // Standard time reference for absolute speed bonus (default 22 minutes)
+    let standardTimeSecs = 22 * 60;
+
+    // Task type config
+    const taskTypeConfig = {
+        'MCQ': { label: 'Multiple Choice', color: '#3b82f6' },
+        'OPEN': { label: 'Open Answer', color: '#f59e0b' },
+        'TF': { label: 'True/False', color: '#06b6d4' },
+        'GAP': { label: 'Gap Fill', color: '#f97316' },
+        'VOCAB': { label: 'Vocabulary', color: '#ef4444' },
+        'TRANSFORM': { label: 'Transformation', color: '#a855f7' },
+        'ERROR_CORRECTION': { label: 'Error Correction', color: '#ec4899' },
+        'WORD_ORDER': { label: 'Word Order', color: '#6366f1' },
+        'WORD_FORMATION': { label: 'Word Formation', color: '#0ea5e9' }
+    };
+
+    // DOM Elements
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const resultsContainer = document.getElementById('results-container');
+    const emptyState = document.getElementById('empty-state');
+
+    // File Upload Handlers
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('drag-over');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        handleFiles(e.dataTransfer.files);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+        handleFiles(e.target.files);
+    });
+
+    function handleFiles(files) {
+        Array.from(files).forEach(file => {
+            if (file.type !== 'application/json' && !file.name.endsWith('.json')) return;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    results.push({ fileName: file.name, data });
+                    updateUI();
+                } catch (err) {
+                    alert('Failed to parse: ' + file.name);
+                }
+            };
+            reader.readAsText(file);
+        });
+    }
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+            document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+        });
+    });
+
+    // Clear all
+    document.getElementById('clear-btn').addEventListener('click', () => {
+        results = [];
+        updateUI();
+    });
+
+    // Export summary
+    document.getElementById('export-btn').addEventListener('click', exportSummary);
+
+    function updateUI() {
+        if (results.length === 0) {
+            resultsContainer.classList.add('hidden');
+            emptyState.classList.remove('hidden');
+            return;
+        }
+
+        resultsContainer.classList.remove('hidden');
+        emptyState.classList.add('hidden');
+
+        // Update counts
+        document.getElementById('student-count').textContent = `${results.length} student${results.length !== 1 ? 's' : ''}`;
+        const totalTasks = results.reduce((sum, r) => sum + r.data.performance.totalTasks, 0);
+        document.getElementById('task-count').textContent = `${totalTasks} tasks total`;
+
+        updateOverview();
+        updateComparison();
+        updateDetails();
+        updateTaskAnalysis();
+    }
+
+    function formatTime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    // Calculate Performance Index for a result
+    function calculatePerformanceIndex(r, allResults) {
+        const score      = r.data.performance.totalScore;
+        const flawless   = r.data.performance.flawlessAnswers || 0;
+        const hints      = r.data.performance.totalHintsUsed  || 0;
+        const totalTasks = r.data.performance.totalTasks      || 1;
+
+        // 1. SCORE BONUS (5–50, 20 bands, 10pp per band, 2.5pt per step)
+        const scoreRate = totalTasks > 0 ? (score / totalTasks) * 100 : 0;
+        let scoreBonus;
+        if      (scoreRate >= 90)  scoreBonus = 50.0;
+        else if (scoreRate >= 80)  scoreBonus = 47.5;
+        else if (scoreRate >= 70)  scoreBonus = 45.0;
+        else if (scoreRate >= 60)  scoreBonus = 42.5;
+        else if (scoreRate >= 50)  scoreBonus = 40.0;
+        else if (scoreRate >= 40)  scoreBonus = 37.5;
+        else if (scoreRate >= 30)  scoreBonus = 35.0;
+        else if (scoreRate >= 20)  scoreBonus = 32.5;
+        else if (scoreRate >= 10)  scoreBonus = 30.0;
+        else if (scoreRate >= 0)   scoreBonus = 27.5;
+        else if (scoreRate >= -10) scoreBonus = 25.0;
+        else if (scoreRate >= -20) scoreBonus = 22.5;
+        else if (scoreRate >= -30) scoreBonus = 20.0;
+        else if (scoreRate >= -40) scoreBonus = 17.5;
+        else if (scoreRate >= -50) scoreBonus = 15.0;
+        else if (scoreRate >= -60) scoreBonus = 12.5;
+        else if (scoreRate >= -70) scoreBonus = 10.0;
+        else if (scoreRate >= -80) scoreBonus = 7.5;
+        else if (scoreRate >= -90) scoreBonus = 5.0;
+        else                       scoreBonus = 5.0;
+
+        // 2. HINTS BONUS (penalty system) — independent thinking
+        let hintsBonus;
+        if      (hints <= 5)  hintsBonus = 0;
+        else if (hints <= 10) hintsBonus = -3;
+        else if (hints <= 15) hintsBonus = -6;
+        else if (hints <= 20) hintsBonus = -9;
+        else if (hints <= 25) hintsBonus = -12;
+        else                  hintsBonus = -15;
+
+        // 3. FLAWLESS BONUS (1–15) — percentage of total tasks, 15 equal bands
+        const flawlessRate = totalTasks > 0 ? (flawless / totalTasks) * 100 : 0;
+        const flawlessBand = Math.min(15, Math.floor(flawlessRate / (100 / 15)) + 1);
+        const flawlessBonus = Math.round(flawlessBand * 20 / 15);
+
+        // 4. SPEED BONUS (max 10) — absolute ratio to standard time (independent of class size)
+        let speedBonus = 0;
+        let timeSeconds = parseInt(r.data.performance.totalTimeSeconds) || 0;
+        if (!timeSeconds && r.data.performance.totalTimeFormatted) {
+            const parts = r.data.performance.totalTimeFormatted.split(':');
+            if (parts.length === 2) timeSeconds = parseInt(parts[0]) * 60 + parseInt(parts[1]);
+        }
+        if (timeSeconds > 0 && standardTimeSecs > 0) {
+            const ratio = timeSeconds / standardTimeSecs;
+            if      (ratio <= 0.50) speedBonus = 10.0;
+            else if (ratio <= 0.57) speedBonus = 9.5;
+            else if (ratio <= 0.64) speedBonus = 9.0;
+            else if (ratio <= 0.71) speedBonus = 8.5;
+            else if (ratio <= 0.79) speedBonus = 8.0;
+            else if (ratio <= 0.86) speedBonus = 7.5;
+            else if (ratio <= 0.93) speedBonus = 7.0;
+            else if (ratio <= 1.00) speedBonus = 6.5;
+            else if (ratio <= 1.07) speedBonus = 6.0;
+            else if (ratio <= 1.15) speedBonus = 5.5;
+            else if (ratio <= 1.25) speedBonus = 5.0;
+            else if (ratio <= 1.38) speedBonus = 4.0;
+            else if (ratio <= 1.55) speedBonus = 2.5;
+            else                    speedBonus = 1.0;
+        }
+
+        // HINTS — not counted in PI (already reflected in raw score)
+
+        // Multiplier sliders fine-tune each category — 0 treated as 1 (neutral)
+        const sm = weights.score    === 0 ? 1 : weights.score;
+        const fm = weights.flawless === 0 ? 1 : weights.flawless;
+        const tm = weights.time     === 0 ? 1 : weights.time;
+
+        const scorePart    = Math.round(scoreBonus    * sm * 10) / 10;
+        const flawlessPart = Math.round(flawlessBonus * fm * 10) / 10;
+        const speedPart    = Math.round(speedBonus    * tm * 10) / 10;
+        const pi           = Math.round((scorePart + flawlessPart + speedPart) * 10) / 10;
+
+        return { pi, scorePart, flawlessPart, speedPart };
+    }
+
+    // Update comparison based on Performance Index
+    function updateComparison() {
+        // Calculate PI for all results and sort by it
+        const sorted = [...results].map((r, originalIdx) => ({
+            ...r,
+            _originalIdx: originalIdx,
+            breakdown: calculatePerformanceIndex(r, results)
+        })).sort((a, b) => {
+            if (b.breakdown.pi !== a.breakdown.pi) return b.breakdown.pi - a.breakdown.pi;
+            // Tiebreaker: higher raw score wins
+            return b.data.performance.totalScore - a.data.performance.totalScore;
+        });
+        
+        const tbody = document.getElementById('comparison-table');
+        tbody.innerHTML = sorted.map((r, idx) => {
+            const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '';
+            const { pi, scorePart, flawlessPart, speedPart } = r.breakdown;
+            const piColor = pi >= 60 ? 'text-emerald-600' : pi >= 40 ? 'text-[#1E3A8A]' : pi >= 20 ? 'text-amber-600' : 'text-rose-600';
+            
+            return `
+                <tr class="student-row border-b border-slate-100">
+                    <td class="py-4 px-6">
+                        <span class="text-2xl">${medal}</span>
+                        <span class="font-bold text-slate-700 ml-2">${idx + 1}</span>
+                    </td>
+                    <td class="py-4 px-6 font-semibold text-slate-800">${r.data.student.name}</td>
+                    <td class="py-4 px-6 text-center">
+                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-[#1E3A8A]/10 to-[#8B7355]/10">
+                            <span class="font-bold ${piColor}">${pi.toFixed(1)}</span>
+                        </span>
+                    </td>
+                    <td class="py-4 px-6 text-center font-bold text-[#1E3A8A]">${r.data.performance.totalScore}</td>
+                    <td class="py-4 px-6 text-center text-slate-500 text-sm">${scorePart.toFixed(1)}</td>
+                    <td class="py-4 px-6 text-center text-[#8B7355]">${r.data.performance.totalTimeFormatted}</td>
+                    <td class="py-4 px-6 text-center text-slate-500 text-sm">${speedPart.toFixed(1)}</td>
+                    <td class="py-4 px-6 text-center text-purple-600">${r.data.performance.flawlessAnswers}</td>
+                    <td class="py-4 px-6 text-center text-slate-500 text-sm">${flawlessPart.toFixed(1)}</td>
+                    <td class="py-4 px-6 text-center text-rose-500">${r.data.performance.totalHintsUsed}</td>
+                    <td class="py-4 px-6 text-center">
+                        <button onclick="removeResult(${r._originalIdx})" class="text-slate-400 hover:text-rose-500 transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                            </svg>
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    // Weight slider event handlers
+    function initWeightControls() {
+        const weightInputs = ['score', 'flawless', 'time'];
+        
+        weightInputs.forEach(name => {
+            const input = document.getElementById(`weight-${name}`);
+            const valueDisplay = document.getElementById(`weight-${name}-value`);
+            
+            if (input && valueDisplay) {
+                input.addEventListener('input', () => {
+                    weights[name] = parseFloat(input.value);
+                    valueDisplay.textContent = input.value;
+                    updateComparison(); // Recalculate and refresh
+                });
+            }
+        });
+        
+        // Standard time — combined slider + number input (synced)
+        const stdSlider = document.getElementById('standard-time-slider');
+        const stdInput  = document.getElementById('standard-time-input');
+        if (stdSlider && stdInput) {
+            stdSlider.addEventListener('input', () => {
+                const val = parseInt(stdSlider.value);
+                stdInput.value = val;
+                standardTimeSecs = val * 60;
+                updateComparison();
+            });
+            stdInput.addEventListener('input', () => {
+                let val = parseInt(stdInput.value);
+                if (isNaN(val)) return;
+                val = Math.max(10, Math.min(45, val));
+                stdSlider.value = val;
+                standardTimeSecs = val * 60;
+                updateComparison();
+            });
+            stdInput.addEventListener('change', () => {
+                let val = parseInt(stdInput.value);
+                if (isNaN(val) || val < 10) val = 10;
+                if (val > 45) val = 45;
+                stdInput.value = val;
+                stdSlider.value = val;
+                standardTimeSecs = val * 60;
+                updateComparison();
+            });
+        }
+
+        // Reset button
+        const resetBtn = document.getElementById('reset-weights-btn');
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                weights = { ...defaultWeights };
+                weightInputs.forEach(name => {
+                    const input = document.getElementById(`weight-${name}`);
+                    const valueDisplay = document.getElementById(`weight-${name}-value`);
+                    if (input && valueDisplay) {
+                        input.value = weights[name];
+                        valueDisplay.textContent = weights[name];
+                    }
+                });
+                // Reset standard time to 22 minutes
+                standardTimeSecs = 22 * 60;
+                if (stdSlider) stdSlider.value = 22;
+                if (stdInput)  stdInput.value  = 22;
+                updateComparison();
+            });
+        }
+    }
+
+    // Initialize weight controls when DOM is ready
+    document.addEventListener('DOMContentLoaded', initWeightControls);
+
+    function updateOverview() {
+        // Aggregate stats
+        const avgScore = Math.round(results.reduce((s, r) => s + r.data.performance.totalScore, 0) / results.length);
+        const avgTime = Math.round(results.reduce((s, r) => s + r.data.performance.totalTimeSeconds, 0) / results.length);
+        const avgAccuracy = Math.round(results.reduce((s, r) => s + r.data.performance.accuracy, 0) / results.length);
+        const avgFlawless = Math.round(results.reduce((s, r) => s + r.data.metrics.flawlessRate, 0) / results.length);
+
+        document.getElementById('avg-score').textContent = avgScore;
+        document.getElementById('avg-time').textContent = formatTime(avgTime);
+        document.getElementById('avg-accuracy').textContent = avgAccuracy + '%';
+        document.getElementById('avg-flawless').textContent = avgFlawless + '%';
+
+        // Task type breakdown
+        const taskBreakdown = {};
+        results.forEach(r => {
+            Object.entries(r.data.taskTypeBreakdown).forEach(([type, data]) => {
+                if (!taskBreakdown[type]) taskBreakdown[type] = { total: 0, correct: 0 };
+                taskBreakdown[type].total += data.total;
+                taskBreakdown[type].correct += data.correct;
+            });
+        });
+
+        const barsContainer = document.getElementById('task-type-bars');
+        barsContainer.innerHTML = Object.entries(taskBreakdown)
+            .sort((a, b) => b[1].total - a[1].total)
+            .map(([type, data]) => {
+                const config = taskTypeConfig[type] || { label: type, color: '#64748b' };
+                const accuracy = data.total > 0 ? Math.round((data.correct / data.total) * 100) : 0;
+                return `
+                    <div class="flex items-center gap-4">
+                        <div class="w-40 text-sm font-semibold text-slate-700">${config.label}</div>
+                        <div class="flex-grow task-type-bar">
+                            <div class="task-type-bar-fill" style="width: ${accuracy}%; background: ${config.color}"></div>
+                        </div>
+                        <div class="w-24 text-right">
+                            <span class="font-bold text-slate-800">${accuracy}%</span>
+                            <span class="text-slate-400 text-sm ml-1">(${data.correct}/${data.total})</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+        // Score distribution
+        const scores = results.map(r => r.data.performance.totalScore).sort((a, b) => a - b);
+        const minScore = scores[0] || 0;
+        const maxScore = scores[scores.length - 1] || 100;
+        const range = maxScore - minScore || 1;
+        const buckets = {};
+        
+        results.forEach(r => {
+            const score = r.data.performance.totalScore;
+            const bucket = Math.floor((score - minScore) / (range / 5)) || 0;
+            const bucketKey = Math.min(bucket, 4);
+            buckets[bucketKey] = (buckets[bucketKey] || 0) + 1;
+        });
+
+        const maxBucket = Math.max(...Object.values(buckets), 1);
+        const distContainer = document.getElementById('score-distribution');
+        
+        distContainer.innerHTML = [0, 1, 2, 3, 4].map(i => {
+            const count = buckets[i] || 0;
+            const height = (count / maxBucket) * 100;
+            const lower = Math.round(minScore + (i * range / 5));
+            const upper = Math.round(minScore + ((i + 1) * range / 5));
+            return `
+                <div class="flex-1 flex flex-col items-center gap-2">
+                    <div class="w-full bg-slate-200 rounded-t-lg relative" style="height: ${Math.max(height, 5)}%">
+                        <div class="absolute inset-0 bg-gradient-to-t from-[#1E3A8A] to-[#2563EB] rounded-t-lg"></div>
+                    </div>
+                    <div class="text-xs text-slate-500 text-center">${count}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function updateDetails() {
+        const container = document.getElementById('details-container');
+        container.innerHTML = results.map((r, idx) => `
+            <div class="glass-card p-6 animate-in" style="animation-delay: ${idx * 0.1}s">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h3 class="text-xl font-bold text-slate-800">${r.data.student.name}</h3>
+                        <p class="text-slate-500 text-sm">${r.data.student.completedDate} • ${r.fileName}</p>
+                    </div>
+                    <button onclick="removeResult(${idx})" class="text-slate-400 hover:text-rose-500 transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="grid grid-cols-4 gap-4 mb-4">
+                    <div class="text-center p-3 bg-slate-50 rounded-xl">
+                        <div class="text-xs text-slate-400 uppercase">Score</div>
+                        <div class="text-2xl font-bold text-[#1E3A8A]">${r.data.performance.totalScore}</div>
+                    </div>
+                    <div class="text-center p-3 bg-slate-50 rounded-xl">
+                        <div class="text-xs text-slate-400 uppercase">Time</div>
+                        <div class="text-2xl font-bold text-[#8B7355]">${r.data.performance.totalTimeFormatted}</div>
+                    </div>
+                    <div class="text-center p-3 bg-slate-50 rounded-xl">
+                        <div class="text-xs text-slate-400 uppercase">Accuracy</div>
+                        <div class="text-2xl font-bold text-emerald-600">${r.data.performance.accuracy}%</div>
+                    </div>
+                    <div class="text-center p-3 bg-slate-50 rounded-xl">
+                        <div class="text-xs text-slate-400 uppercase">Hints</div>
+                        <div class="text-2xl font-bold text-rose-500">${r.data.performance.totalHintsUsed}</div>
+                    </div>
+                </div>
+                <div class="border-t border-slate-100 pt-4">
+                    <p class="text-xs text-slate-400 uppercase font-semibold mb-2">Task Results</p>
+                    <div class="flex flex-wrap gap-1">
+                        ${r.data.taskResults.map(t => `
+                            <div class="progress-dot ${t.correct ? 'correct' : 'incorrect'}" 
+                                 title="${t.taskType} - ${t.correct ? 'Correct' : 'Incorrect'} (${t.attemptsUsed} attempts, ${t.hintsUsed} hints)">
+                                ${t.taskIndex + 1}
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function updateTaskAnalysis() {
+        // Aggregate all task results
+        const allTasks = {};
+        const taskTypeTimes = {};
+        
+        results.forEach(r => {
+            r.data.taskResults.forEach(t => {
+                const key = `${t.roundIndex}-${t.taskIndex}`;
+                if (!allTasks[key]) {
+                    allTasks[key] = { type: t.taskType, correct: 0, total: 0, times: [] };
+                }
+                allTasks[key].correct += t.correct ? 1 : 0;
+                allTasks[key].total += 1;
+                allTasks[key].times.push(t.timeSpent);
+            });
+
+            // Time per task type
+            r.data.taskResults.forEach(t => {
+                if (!taskTypeTimes[t.taskType]) {
+                    taskTypeTimes[t.taskType] = [];
+                }
+                taskTypeTimes[t.taskType].push(t.timeSpent);
+            });
+        });
+
+        // Sort by success rate
+        const sortedTasks = Object.entries(allTasks)
+            .map(([key, data]) => ({
+                key,
+                ...data,
+                successRate: data.total > 0 ? Math.round((data.correct / data.total) * 100) : 0,
+                avgTime: Math.round(data.times.reduce((a, b) => a + b, 0) / data.times.length)
+            }))
+            .sort((a, b) => a.successRate - b.successRate);
+
+        // Hardest tasks
+        const hardestContainer = document.getElementById('hardest-tasks');
+        hardestContainer.innerHTML = sortedTasks.slice(0, 10).map(t => {
+            const config = taskTypeConfig[t.type] || { label: t.type, color: '#64748b' };
+            return `
+                <div class="flex items-center gap-4 p-3 bg-rose-50 rounded-xl">
+                    <div class="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold" style="background: ${config.color}">
+                        ${parseInt(t.key.split('-')[1]) + 1}
+                    </div>
+                    <div class="flex-grow">
+                        <div class="font-semibold text-slate-700">${config.label}</div>
+                        <div class="text-sm text-slate-500">Round ${parseInt(t.key.split('-')[0]) + 1}</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-2xl font-bold text-rose-600">${t.successRate}%</div>
+                        <div class="text-xs text-slate-400">${t.correct}/${t.total} correct</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        // Easiest tasks
+        const easiestContainer = document.getElementById('easiest-tasks');
+        easiestContainer.innerHTML = sortedTasks.slice(-10).reverse().map(t => {
+            const config = taskTypeConfig[t.type] || { label: t.type, color: '#64748b' };
+            return `
+                <div class="flex items-center gap-4 p-3 bg-emerald-50 rounded-xl">
+                    <div class="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold" style="background: ${config.color}">
+                        ${parseInt(t.key.split('-')[1]) + 1}
+                    </div>
+                    <div class="flex-grow">
+                        <div class="font-semibold text-slate-700">${config.label}</div>
+                        <div class="text-sm text-slate-500">Round ${parseInt(t.key.split('-')[0]) + 1}</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-2xl font-bold text-emerald-600">${t.successRate}%</div>
+                        <div class="text-xs text-slate-400">${t.correct}/${t.total} correct</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        // Time analysis
+        const timeContainer = document.getElementById('time-analysis');
+        timeContainer.innerHTML = Object.entries(taskTypeTimes)
+            .map(([type, times]) => {
+                const config = taskTypeConfig[type] || { label: type, color: '#64748b' };
+                const avg = Math.round(times.reduce((a, b) => a + b, 0) / times.length);
+                return `
+                    <div class="flex items-center gap-4 p-3 bg-slate-50 rounded-xl">
+                        <div class="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold" style="background: ${config.color}">
+                            ⏱
+                        </div>
+                        <div class="flex-grow">
+                            <div class="font-semibold text-slate-700">${config.label}</div>
+                            <div class="text-sm text-slate-500">${times.length} attempts</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-2xl font-bold text-slate-800">${formatTime(avg)}</div>
+                            <div class="text-xs text-slate-400">avg time</div>
+                        </div>
+                    </div>
+                `;
+            })
+            .sort((a, b) => b.localeCompare(a))
+            .join('');
+    }
+
+    function removeResult(idx) {
+        results.splice(idx, 1);
+        updateUI();
+    }
+
+    function exportSummary() {
+        const summary = {
+            exportedAt: new Date().toISOString(),
+            totalStudents: results.length,
+            aggregateStats: {
+                averageScore: Math.round(results.reduce((s, r) => s + r.data.performance.totalScore, 0) / results.length),
+                averageTime: Math.round(results.reduce((s, r) => s + r.data.performance.totalTimeSeconds, 0) / results.length),
+                averageAccuracy: Math.round(results.reduce((s, r) => s + r.data.performance.accuracy, 0) / results.length),
+                averageFlawlessRate: Math.round(results.reduce((s, r) => s + r.data.metrics.flawlessRate, 0) / results.length)
+            },
+            rankings: results
+                .map(r => ({
+                    name: r.data.student.name,
+                    score: r.data.performance.totalScore,
+                    accuracy: r.data.performance.accuracy,
+                    time: r.data.performance.totalTimeFormatted
+                }))
+                .sort((a, b) => b.score - a.score),
+            taskTypeBreakdown: (() => {
+                const breakdown = {};
+                results.forEach(r => {
+                    Object.entries(r.data.taskTypeBreakdown).forEach(([type, data]) => {
+                        if (!breakdown[type]) breakdown[type] = { total: 0, correct: 0 };
+                        breakdown[type].total += data.total;
+                        breakdown[type].correct += data.correct;
+                    });
+                });
+                return breakdown;
+            })()
+        };
+
+        const blob = new Blob([JSON.stringify(summary, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.download = `Class_Summary_${new Date().toISOString().split('T')[0]}.json`;
+        link.href = url;
+        link.click();
+        URL.revokeObjectURL(url);
+    }
+    </script>
+</body>
+</html>
